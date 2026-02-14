@@ -1,0 +1,250 @@
+
+
+# Unity Cooperative Puzzle Solver - AI Agent Context Document
+
+## Project Overview
+
+**Project Name**: Cooperative Puzzle Solver  
+**Platform**: Unity (2022.3 LTS or newer)  
+**Primary Framework**: Unity ML-Agents Toolkit  
+**Language**: C#  
+**Goal**: Train multiple AI agents using reinforcement learning to solve puzzles requiring coordination and cooperation
+
+## Purpose
+
+This project demonstrates multi-agent reinforcement learning by creating AI agents that learn to cooperate without explicit communication protocols. Agents must coordinate timing, positioning, and sequential actions to solve environmental puzzles. The core challenge is reward shaping to encourage emergent cooperative behaviors.
+
+## Architecture
+
+### Core Components
+
+1. **Agent System** (`CoopAgent.cs`)
+   - Inherits from Unity ML-Agents `Agent` class
+   - Implements observation collection, action execution, and reward processing
+   - Handles discrete movement actions: forward, backward, rotate left, rotate right
+   - Uses Rigidbody physics for realistic movement
+
+2. **Environment Manager** (`PuzzleEnvironment.cs`)
+   - Orchestrates the training environment
+   - Manages episode lifecycle (reset, timeout, success conditions)
+   - Distributes shared rewards to all agents
+   - Tracks puzzle state and triggers events
+
+3. **Puzzle Mechanics** (`PressurePlate.cs`, etc.)
+   - Interactive environmental objects
+   - Trigger-based detection for agent presence
+   - State changes communicated to Environment Manager
+   - Visual feedback for activation states
+
+### Observation Space (22 values per agent)
+- Agent's own position (3D vector, normalized)
+- Agent's velocity (3D vector)
+- Other agent's relative position (3D vector)
+- Pressure plate 1 relative position (3D vector)
+- Pressure plate 2 relative position (3D vector)
+- Goal relative position (3D vector)
+- Pressure plate 1 activation state (boolean)
+- Pressure plate 2 activation state (boolean)
+- Door state (boolean - open/closed)
+- Goal visibility state (boolean)
+
+### Action Space
+**Discrete Actions**: 2 branches
+- Branch 0: Movement (3 options: none, forward, backward)
+- Branch 1: Rotation (3 options: none, left, right)
+
+### Reward Structure
+```
+Individual Progress:
+  - Agent on own pressure plate: +0.001 per step
+  
+Cooperative Progress:
+  - Both plates active simultaneously: +0.01 per step
+  - Each agent reaching their plate: +0.1
+  - Both plates held for required duration: +0.5
+  - Door opens: +1.0
+  
+Success:
+  - Any agent reaches goal: +5.0 (shared)
+  
+Penalties:
+  - Time penalty per step: -0.001 (encourages efficiency)
+  - Episode timeout: -1.0
+```
+
+## Technical Implementation
+
+### ML-Agents Configuration
+
+**Behavior Name**: `CoopPuzzle`
+
+**Training Hyperparameters** (PPO):
+```yaml
+trainer_type: ppo
+batch_size: 1024
+buffer_size: 10240
+learning_rate: 3.0e-4
+beta: 5.0e-3
+epsilon: 0.2
+lambd: 0.95
+num_epoch: 3
+learning_rate_schedule: linear
+
+network_settings:
+  hidden_units: 128
+  num_layers: 2
+  normalize: false
+
+reward_signals:
+  extrinsic:
+    gamma: 0.99
+    strength: 1.0
+
+max_steps: 2000000
+time_horizon: 64
+```
+
+### Scene Structure
+```
+Scene Hierarchy:
+├── Environment (PuzzleEnvironment.cs)
+│   ├── Agent1 (CoopAgent.cs, Rigidbody, BehaviorParameters, DecisionRequester)
+│   ├── Agent2 (CoopAgent.cs, Rigidbody, BehaviorParameters, DecisionRequester)
+│   ├── PressurePlate1 (PressurePlate.cs, Trigger Collider)
+│   ├── PressurePlate2 (PressurePlate.cs, Trigger Collider)
+│   ├── Door (Collider)
+│   └── Goal (Trigger Collider)
+├── ArenaFloor (Plane, 20x20 units)
+├── Walls (4 cubes forming arena boundary)
+├── Main Camera (Orthographic, top-down view)
+└── Directional Light
+```
+
+## Key Design Patterns
+
+### Shared Rewards
+All agents in the environment receive the same rewards for cooperative achievements. This encourages collaboration rather than individual optimization.
+
+### Episode Management
+- **Max Steps**: 5000 per episode
+- **Reset Conditions**: Goal reached, timeout, agent falls off platform
+- **OnEpisodeBegin()**: Randomizes agent spawn positions, resets all puzzle elements
+
+### Physics-Based Interaction
+- Agents use Rigidbody physics with rotation constraints
+- Pressure plates use trigger colliders for detection
+- Movement applies velocity rather than direct position changes
+
+## Training Workflow
+
+1. **Setup**: Create Unity scene with Environment prefab, install ML-Agents package
+2. **Configuration**: Define YAML config file with hyperparameters
+3. **Training**: Run `python -m mlagents-learn config.yaml --run-id=coop_v1`
+4. **Monitoring**: Use TensorBoard to track rewards, episode length, policy loss
+5. **Iteration**: Adjust rewards and hyperparameters based on training metrics
+6. **Inference**: Export trained model (.onnx) and load into BehaviorParameters
+
+## Tools & Dependencies
+
+**Unity Packages**:
+- ML-Agents (Unity ML-Agents Package)
+- Standard Unity Physics
+
+**Python Environment**:
+- Python 3.10+
+- mlagents package (`pip install mlagents`)
+- PyTorch (installed with mlagents)
+- TensorBoard (for visualization)
+
+**Key Unity Components**:
+- `Unity.MLAgents.Agent` - Base agent class
+- `Unity.MLAgents.Actuators.ActionBuffers` - Action handling
+- `Unity.MLAgents.Sensors.VectorSensor` - Observation collection
+- `BehaviorParameters` - Links agent to training brain
+- `DecisionRequester` - Controls decision frequency
+
+## Development Approach
+
+### Phase 1: Foundation
+Build basic environment with agent movement and simple puzzle (pressure plates). Establish observation and action spaces.
+
+### Phase 2: Training Pipeline
+Create training configuration, implement reward system, establish episode reset logic. Begin initial training runs.
+
+### Phase 3: Iteration
+Monitor training metrics, adjust rewards for better cooperation, implement curriculum learning if needed (start simple, increase difficulty).
+
+### Phase 4: Enhancement
+Add more complex puzzles (object pushing, sequential tasks), introduce communication mechanisms, expand to 3+ agents.
+
+### Phase 5: Polish
+Improve visuals, add procedural puzzle generation, create inference demo mode for showcasing trained behaviors.
+
+## Expected Behaviors
+
+**Early Training** (0-500k steps):
+- Random exploration
+- Occasional accidental plate activation
+- No coordination
+
+**Mid Training** (500k-1M steps):
+- Agents learn to reach individual plates
+- Beginning to maintain plate activation
+- Rare simultaneous activation
+
+**Late Training** (1M-2M steps):
+- Consistent plate activation
+- Coordinated timing
+- Efficient pathfinding to goal
+- Emergent communication through positioning
+
+## Common Challenges
+
+1. **Sparse Rewards**: Add incremental rewards for progress toward objectives
+2. **Local Minima**: Agents may learn suboptimal strategies (e.g., staying on plates forever)
+3. **Credit Assignment**: Difficult to determine which agent's actions led to success
+4. **Exploration**: Agents may not discover cooperative solutions without curriculum learning
+5. **Stability**: Cooperative behaviors can be fragile to hyperparameter changes
+
+## Success Metrics
+
+- **Completion Rate**: % of episodes where goal is reached
+- **Average Steps to Completion**: Should decrease over training
+- **Cumulative Reward**: Should increase and stabilize
+- **Coordination Events**: Frequency of simultaneous plate activation
+
+## Extension Opportunities
+
+- Asymmetric agent abilities (different speeds, different sensors)
+- Competitive scenarios (cooperation with limited resources)
+- Human-AI cooperation (player controls one agent)
+- Visual observations (camera-based perception)
+- More complex spatial reasoning (mazes, pathfinding with obstacles)
+- Communication channels (discrete signals between agents)
+
+---
+
+## Quick Reference for Code Implementation
+
+**Agent Script Structure**:
+```csharp
+public class CoopAgent : Agent {
+    public override void Initialize() { /* Setup references */ }
+    public override void OnEpisodeBegin() { /* Reset agent state */ }
+    public override void CollectObservations(VectorSensor sensor) { /* Add 22 observations */ }
+    public override void OnActionReceived(ActionBuffers actions) { /* Execute movement */ }
+    public override void Heuristic(in ActionBuffers actionsOut) { /* Manual control for testing */ }
+}
+```
+
+**Environment Script Structure**:
+```csharp
+public class PuzzleEnvironment : MonoBehaviour {
+    void Start() { /* Instantiate agents and puzzle elements */ }
+    void FixedUpdate() { /* Check puzzle state, distribute rewards */ }
+    void ResetEnvironment() { /* Reset all elements for new episode */ }
+    public void OnGoalReached() { /* Handle success condition */ }
+}
+```
+
+This document provides the context needed for an AI coding agent to implement the cooperative puzzle solver system in Unity with ML-Agents.

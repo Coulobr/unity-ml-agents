@@ -1,0 +1,53 @@
+# Unity generated folders
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+UserSettings/
+MemoryCaptures/
+Recordings/
+
+# Unity auto-generated VS/MD/Consulo files
+*.csproj
+*.unityproj
+*.sln
+*.slnx
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+
+# Rider
+.idea/
+
+# VS Code / Visual Studio
+.vscode/
+.vs/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Build outputs and local artifacts
+LinuxBuild/
+WindowsBuild/
+results/
+
+# ML-Agents / Python env artifacts
+*.onnx.tmp
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+Miniconda3-latest-Linux-x86_64.sh
+
+# Ignore weird local absolute-path artifact folder if present
+CUsersBrandon/
